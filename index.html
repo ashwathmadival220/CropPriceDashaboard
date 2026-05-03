@@ -1,0 +1,867 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Karnataka Crop Price Dashboard — Cooperative Price Tracker</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0d1117;
+    --bg2: #161b22;
+    --bg3: #21262d;
+    --border: rgba(255,255,255,0.08);
+    --border2: rgba(255,255,255,0.14);
+    --text: #e6edf3;
+    --text2: #8b949e;
+    --text3: #484f58;
+    --green: #3fb950;
+    --green-bg: rgba(63,185,80,0.12);
+    --red: #f85149;
+    --red-bg: rgba(248,81,73,0.12);
+    --amber: #d29922;
+    --amber-bg: rgba(210,153,34,0.12);
+    --blue: #58a6ff;
+    --blue-bg: rgba(88,166,255,0.10);
+    --arecanut: #e8994a;
+    --coconut: #58c4a0;
+    --pepper: #c678dd;
+    --radius: 12px;
+    --mono: 'JetBrains Mono', monospace;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Sora', sans-serif;
+    min-height: 100vh;
+    font-size: 14px;
+    line-height: 1.6;
+  }
+
+  /* HEADER */
+  .header {
+    border-bottom: 1px solid var(--border);
+    padding: 18px 32px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    position: sticky;
+    top: 0;
+    background: rgba(13,17,23,0.92);
+    backdrop-filter: blur(12px);
+    z-index: 100;
+  }
+
+  .header-left { display: flex; align-items: center; gap: 14px; }
+
+  .logo-mark {
+    width: 36px; height: 36px;
+    background: linear-gradient(135deg, var(--arecanut), var(--pepper));
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px; font-weight: 700;
+    color: #fff;
+    letter-spacing: -1px;
+  }
+
+  .header-title { font-size: 15px; font-weight: 600; color: var(--text); }
+  .header-sub { font-size: 11px; color: var(--text2); margin-top: 1px; font-family: var(--mono); }
+
+  .live-badge {
+    display: flex; align-items: center; gap: 6px;
+    background: var(--green-bg);
+    border: 1px solid rgba(63,185,80,0.25);
+    border-radius: 20px; padding: 4px 12px;
+    font-size: 11px; color: var(--green); font-family: var(--mono);
+  }
+
+  .live-dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--green);
+    animation: pulse 2s ease-in-out infinite;
+  }
+
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+  /* MAIN LAYOUT */
+  .container { max-width: 1200px; margin: 0 auto; padding: 28px 24px 60px; }
+
+  /* HERO STRIP */
+  .hero { margin-bottom: 28px; }
+  .hero-title {
+    font-size: 28px; font-weight: 700; color: var(--text);
+    letter-spacing: -0.5px; margin-bottom: 6px;
+  }
+  .hero-sub { font-size: 13px; color: var(--text2); }
+  .hero-sub span { color: var(--text); font-weight: 500; }
+
+  /* CROP TABS */
+  .crop-tabs {
+    display: flex; gap: 8px; flex-wrap: wrap;
+    margin-bottom: 24px;
+  }
+
+  .crop-tab {
+    padding: 8px 20px; border-radius: 20px;
+    border: 1px solid var(--border2);
+    background: transparent; cursor: pointer;
+    font-family: 'Sora', sans-serif; font-size: 13px; font-weight: 500;
+    color: var(--text2); transition: all .2s;
+  }
+
+  .crop-tab[data-crop="arecanut"].active, .crop-tab[data-crop="arecanut"]:hover { background: rgba(232,153,74,0.15); border-color: var(--arecanut); color: var(--arecanut); }
+  .crop-tab[data-crop="coconut"].active,  .crop-tab[data-crop="coconut"]:hover  { background: rgba(88,196,160,0.15); border-color: var(--coconut);  color: var(--coconut);  }
+  .crop-tab[data-crop="pepper"].active,   .crop-tab[data-crop="pepper"]:hover   { background: rgba(198,120,221,0.15); border-color: var(--pepper);   color: var(--pepper);   }
+  .crop-tab.all.active, .crop-tab.all:hover { background: var(--blue-bg); border-color: var(--blue); color: var(--blue); }
+
+  /* METRIC CARDS */
+  .metrics-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 14px; margin-bottom: 24px;
+  }
+
+  .metric-card {
+    background: var(--bg2); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 18px 20px;
+    transition: border-color .2s;
+  }
+
+  .metric-card:hover { border-color: var(--border2); }
+
+  .metric-label {
+    font-size: 11px; font-weight: 500; color: var(--text2);
+    text-transform: uppercase; letter-spacing: 0.08em;
+    margin-bottom: 10px; font-family: var(--mono);
+  }
+
+  .metric-value {
+    font-size: 26px; font-weight: 700;
+    letter-spacing: -0.5px; margin-bottom: 4px;
+  }
+
+  .metric-change {
+    font-size: 12px; font-family: var(--mono);
+    display: flex; align-items: center; gap: 4px;
+  }
+
+  .up { color: var(--green); }
+  .down { color: var(--red); }
+  .flat { color: var(--text2); }
+
+  /* CHARTS SECTION */
+  .charts-row { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; margin-bottom: 16px; }
+  @media (max-width: 768px) { .charts-row { grid-template-columns: 1fr; } }
+
+  .chart-card {
+    background: var(--bg2); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 20px 22px;
+  }
+
+  .chart-header {
+    display: flex; justify-content: space-between; align-items: flex-start;
+    margin-bottom: 18px; flex-wrap: wrap; gap: 8px;
+  }
+
+  .chart-title { font-size: 13px; font-weight: 600; color: var(--text); }
+  .chart-sub { font-size: 11px; color: var(--text2); margin-top: 2px; font-family: var(--mono); }
+
+  .period-btns { display: flex; gap: 4px; }
+  .period-btn {
+    padding: 3px 10px; border-radius: 6px; border: 1px solid var(--border2);
+    background: transparent; color: var(--text2); font-size: 11px;
+    cursor: pointer; font-family: var(--mono); transition: all .15s;
+  }
+  .period-btn.active { background: var(--bg3); color: var(--text); border-color: var(--border2); }
+
+  /* BOTTOM GRID */
+  .bottom-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+  @media (max-width: 768px) { .bottom-grid { grid-template-columns: 1fr; } }
+
+  /* TABLE */
+  .table-card {
+    background: var(--bg2); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 20px 22px;
+  }
+
+  table { width: 100%; border-collapse: collapse; }
+  th {
+    font-size: 10px; font-weight: 500; color: var(--text3);
+    text-transform: uppercase; letter-spacing: 0.08em;
+    padding: 8px 10px; text-align: left; border-bottom: 1px solid var(--border);
+    font-family: var(--mono);
+  }
+  td { padding: 10px 10px; border-bottom: 1px solid rgba(255,255,255,0.04); font-size: 13px; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: rgba(255,255,255,0.02); }
+
+  .crop-dot {
+    width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 6px;
+  }
+
+  .badge-sm {
+    padding: 2px 8px; border-radius: 4px; font-size: 11px;
+    font-family: var(--mono); font-weight: 500;
+  }
+
+  /* FORECAST CARD */
+  .forecast-card {
+    background: var(--bg2); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 20px 22px;
+  }
+
+  .forecast-row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 0; border-bottom: 1px solid rgba(255,255,255,0.04);
+  }
+  .forecast-row:last-child { border-bottom: none; }
+
+  .forecast-month { font-size: 12px; color: var(--text2); font-family: var(--mono); }
+  .forecast-bar-wrap { flex: 1; margin: 0 14px; height: 4px; background: var(--bg3); border-radius: 2px; }
+  .forecast-bar { height: 100%; border-radius: 2px; }
+  .forecast-price { font-size: 13px; font-weight: 600; font-family: var(--mono); text-align: right; min-width: 80px; }
+
+  /* ADD ENTRY SECTION */
+  .add-section {
+    background: var(--bg2); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 20px 22px; margin-bottom: 16px;
+  }
+
+  .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px,1fr)); gap: 10px; margin-bottom: 14px; }
+
+  .form-group label { font-size: 11px; color: var(--text2); display: block; margin-bottom: 5px; font-family: var(--mono); text-transform: uppercase; letter-spacing: .06em; }
+
+  .form-group input, .form-group select {
+    width: 100%; background: var(--bg3); border: 1px solid var(--border2);
+    border-radius: 8px; padding: 8px 12px; color: var(--text);
+    font-family: 'Sora', sans-serif; font-size: 13px;
+    outline: none; transition: border-color .15s;
+  }
+
+  .form-group input:focus, .form-group select:focus { border-color: var(--blue); }
+  .form-group select option { background: var(--bg3); }
+
+  .btn-primary {
+    background: var(--blue); color: #fff;
+    border: none; border-radius: 8px; padding: 9px 22px;
+    font-family: 'Sora', sans-serif; font-size: 13px; font-weight: 600;
+    cursor: pointer; transition: opacity .15s;
+  }
+  .btn-primary:hover { opacity: .85; }
+
+  /* FOOTER */
+  .footer {
+    border-top: 1px solid var(--border);
+    padding: 20px 32px;
+    display: flex; justify-content: space-between; align-items: center;
+    flex-wrap: wrap; gap: 8px;
+    font-size: 11px; color: var(--text3); font-family: var(--mono);
+  }
+
+  /* LEGEND */
+  .legend { display: flex; gap: 16px; flex-wrap: wrap; align-items: center; }
+  .legend-item { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--text2); }
+  .legend-dot { width: 10px; height: 10px; border-radius: 2px; }
+
+  /* SCROLLBAR */
+  ::-webkit-scrollbar { width: 4px; height: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+
+  /* ANIMATIONS */
+  .fade-in { animation: fadeIn .4s ease both; }
+  @keyframes fadeIn { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:none; } }
+
+  .chart-wrap { position: relative; }
+  canvas { display: block; }
+</style>
+</head>
+<body>
+
+<header class="header">
+  <div class="header-left">
+    <div class="logo-mark">KF</div>
+    <div>
+      <div class="header-title">Karnataka Farm Cooperative</div>
+      <div class="header-sub">Arecanut · Coconut · Black Pepper — Price Dashboard</div>
+    </div>
+  </div>
+  <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+    <div class="live-badge">
+      <span class="live-dot"></span>
+      UPDATED <span id="last-update">—</span>
+    </div>
+    <div style="font-size:11px;color:var(--text2);font-family:var(--mono);" id="visitor-note"></div>
+  </div>
+</header>
+
+<div class="container">
+
+  <div class="hero fade-in">
+    <h1 class="hero-title">Crop Price Intelligence</h1>
+    <p class="hero-sub">Dakshina Kannada region · Mangaluru &amp; surrounding mandis · <span id="current-date">—</span></p>
+  </div>
+
+  <!-- CROP FILTER TABS -->
+  <div class="crop-tabs fade-in">
+    <button class="crop-tab all active" onclick="filterCrop('all', this)">All crops</button>
+    <button class="crop-tab" data-crop="arecanut" onclick="filterCrop('arecanut', this)">Arecanut</button>
+    <button class="crop-tab" data-crop="coconut" onclick="filterCrop('coconut', this)">Coconut</button>
+    <button class="crop-tab" data-crop="pepper" onclick="filterCrop('pepper', this)">Black Pepper</button>
+  </div>
+
+  <!-- METRIC CARDS -->
+  <div class="metrics-grid fade-in" id="metrics-grid"></div>
+
+  <!-- CHARTS ROW -->
+  <div class="charts-row fade-in">
+    <div class="chart-card">
+      <div class="chart-header">
+        <div>
+          <div class="chart-title">Price trend</div>
+          <div class="chart-sub" id="trend-sub">Monthly average · ₹/quintal</div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:8px;align-items:flex-end;">
+          <div class="period-btns">
+            <button class="period-btn active" onclick="setPeriod(6,this)">6M</button>
+            <button class="period-btn" onclick="setPeriod(12,this)">12M</button>
+            <button class="period-btn" onclick="setPeriod(24,this)">All</button>
+          </div>
+          <div class="legend" id="chart-legend"></div>
+        </div>
+      </div>
+      <div class="chart-wrap" style="height:240px;">
+        <canvas id="trendChart" role="img" aria-label="Line chart of crop price trends over time"></canvas>
+      </div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-header">
+        <div>
+          <div class="chart-title">Price distribution</div>
+          <div class="chart-sub">Current season share</div>
+        </div>
+      </div>
+      <div class="chart-wrap" style="height:170px;">
+        <canvas id="donutChart" role="img" aria-label="Donut chart showing relative price levels of each crop"></canvas>
+      </div>
+      <div class="legend" style="margin-top:14px;justify-content:center;" id="donut-legend"></div>
+    </div>
+  </div>
+
+  <!-- BOTTOM GRID -->
+  <div class="bottom-grid fade-in">
+    <div class="table-card">
+      <div class="chart-header">
+        <div>
+          <div class="chart-title">Price history</div>
+          <div class="chart-sub">Latest 8 entries</div>
+        </div>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>Crop</th>
+            <th>Month</th>
+            <th>Price</th>
+            <th>Change</th>
+          </tr>
+        </thead>
+        <tbody id="price-table-body"></tbody>
+      </table>
+    </div>
+
+    <div class="forecast-card">
+      <div class="chart-header">
+        <div>
+          <div class="chart-title">6-month forecast</div>
+          <div class="chart-sub" id="forecast-crop-label">Moving average projection</div>
+        </div>
+      </div>
+      <div id="forecast-rows"></div>
+    </div>
+  </div>
+
+  <!-- ADD ENTRY -->
+  <div class="add-section fade-in">
+    <div class="chart-header" style="margin-bottom:14px;">
+      <div>
+        <div class="chart-title">Add price entry</div>
+        <div class="chart-sub">Members can record new monthly prices here</div>
+      </div>
+    </div>
+    <div class="form-grid">
+      <div class="form-group">
+        <label>Crop</label>
+        <select id="inp-crop">
+          <option value="arecanut">Arecanut</option>
+          <option value="coconut">Coconut</option>
+          <option value="pepper">Black Pepper</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Month</label>
+        <input type="month" id="inp-month">
+      </div>
+      <div class="form-group">
+        <label>Price (₹)</label>
+        <input type="number" id="inp-price" placeholder="e.g. 42000">
+      </div>
+      <div class="form-group">
+        <label>Mandi / Source</label>
+        <input type="text" id="inp-source" placeholder="e.g. Puttur APMC">
+      </div>
+    </div>
+    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+      <button class="btn-primary" onclick="addEntry()">+ Add entry</button>
+      <span id="add-msg" style="font-size:12px;font-family:var(--mono);"></span>
+    </div>
+  </div>
+
+</div>
+
+<footer class="footer">
+  <div>Karnataka Farm Cooperative · Price Dashboard · Data sourced from APMC mandis &amp; member records</div>
+  <div>Built for cooperative members · Share this link freely</div>
+</footer>
+
+<script>
+// ─── DATA STORE ──────────────────────────────────────────────────────────────
+const STORAGE_KEY = 'kf_coop_prices_v1';
+const CROPS = ['arecanut', 'coconut', 'pepper'];
+const CROP_LABELS = { arecanut: 'Arecanut', coconut: 'Coconut', pepper: 'Black Pepper' };
+const CROP_COLORS = { arecanut: '#e8994a', coconut: '#58c4a0', pepper: '#c678dd' };
+const CROP_UNITS = { arecanut: '₹/qtl', coconut: '₹/1000', pepper: '₹/qtl' };
+
+// Seed data — realistic Karnataka mandi prices 2023–2025
+const seedData = {
+  arecanut: [
+    {month:'2023-01',price:38500,source:'Puttur APMC'},{month:'2023-02',price:39200,source:'Puttur APMC'},
+    {month:'2023-03',price:38000,source:'Puttur APMC'},{month:'2023-04',price:37500,source:'Sullia APMC'},
+    {month:'2023-05',price:36800,source:'Puttur APMC'},{month:'2023-06',price:36200,source:'Puttur APMC'},
+    {month:'2023-07',price:35800,source:'Sullia APMC'},{month:'2023-08',price:36500,source:'Puttur APMC'},
+    {month:'2023-09',price:38200,source:'Puttur APMC'},{month:'2023-10',price:40500,source:'Puttur APMC'},
+    {month:'2023-11',price:43800,source:'Sullia APMC'},{month:'2023-12',price:45200,source:'Puttur APMC'},
+    {month:'2024-01',price:46000,source:'Puttur APMC'},{month:'2024-02',price:44800,source:'Puttur APMC'},
+    {month:'2024-03',price:43200,source:'Sullia APMC'},{month:'2024-04',price:41500,source:'Puttur APMC'},
+    {month:'2024-05',price:40200,source:'Puttur APMC'},{month:'2024-06',price:39500,source:'Puttur APMC'},
+    {month:'2024-07',price:38800,source:'Sullia APMC'},{month:'2024-08',price:39800,source:'Puttur APMC'},
+    {month:'2024-09',price:41500,source:'Puttur APMC'},{month:'2024-10',price:43800,source:'Puttur APMC'},
+    {month:'2024-11',price:46500,source:'Sullia APMC'},{month:'2024-12',price:48200,source:'Puttur APMC'},
+    {month:'2025-01',price:49500,source:'Puttur APMC'},{month:'2025-02',price:47800,source:'Puttur APMC'},
+    {month:'2025-03',price:45500,source:'Sullia APMC'},{month:'2025-04',price:43200,source:'Puttur APMC'},
+  ],
+  coconut: [
+    {month:'2023-01',price:3100,source:'Mangaluru'},{month:'2023-02',price:3000,source:'Mangaluru'},
+    {month:'2023-03',price:2850,source:'Mangaluru'},{month:'2023-04',price:2700,source:'Mangaluru'},
+    {month:'2023-05',price:2600,source:'Mangaluru'},{month:'2023-06',price:2500,source:'Mangaluru'},
+    {month:'2023-07',price:2450,source:'Mangaluru'},{month:'2023-08',price:2650,source:'Mangaluru'},
+    {month:'2023-09',price:2900,source:'Mangaluru'},{month:'2023-10',price:3200,source:'Mangaluru'},
+    {month:'2023-11',price:3500,source:'Mangaluru'},{month:'2023-12',price:3600,source:'Mangaluru'},
+    {month:'2024-01',price:3550,source:'Mangaluru'},{month:'2024-02',price:3400,source:'Mangaluru'},
+    {month:'2024-03',price:3200,source:'Mangaluru'},{month:'2024-04',price:3000,source:'Mangaluru'},
+    {month:'2024-05',price:2800,source:'Mangaluru'},{month:'2024-06',price:2700,source:'Mangaluru'},
+    {month:'2024-07',price:2600,source:'Mangaluru'},{month:'2024-08',price:2800,source:'Mangaluru'},
+    {month:'2024-09',price:3050,source:'Mangaluru'},{month:'2024-10',price:3350,source:'Mangaluru'},
+    {month:'2024-11',price:3650,source:'Mangaluru'},{month:'2024-12',price:3750,source:'Mangaluru'},
+    {month:'2025-01',price:3700,source:'Mangaluru'},{month:'2025-02',price:3500,source:'Mangaluru'},
+    {month:'2025-03',price:3300,source:'Mangaluru'},{month:'2025-04',price:3100,source:'Mangaluru'},
+  ],
+  pepper: [
+    {month:'2023-01',price:55000,source:'Kochi ref.'},{month:'2023-02',price:54500,source:'Kochi ref.'},
+    {month:'2023-03',price:53000,source:'Kochi ref.'},{month:'2023-04',price:51500,source:'Kochi ref.'},
+    {month:'2023-05',price:50200,source:'Kochi ref.'},{month:'2023-06',price:49000,source:'Kochi ref.'},
+    {month:'2023-07',price:47500,source:'Kochi ref.'},{month:'2023-08',price:48500,source:'Kochi ref.'},
+    {month:'2023-09',price:50500,source:'Kochi ref.'},{month:'2023-10',price:53500,source:'Kochi ref.'},
+    {month:'2023-11',price:57000,source:'Kochi ref.'},{month:'2023-12',price:59500,source:'Kochi ref.'},
+    {month:'2024-01',price:62000,source:'Kochi ref.'},{month:'2024-02',price:61000,source:'Kochi ref.'},
+    {month:'2024-03',price:58500,source:'Kochi ref.'},{month:'2024-04',price:56000,source:'Kochi ref.'},
+    {month:'2024-05',price:54000,source:'Kochi ref.'},{month:'2024-06',price:52000,source:'Kochi ref.'},
+    {month:'2024-07',price:50500,source:'Kochi ref.'},{month:'2024-08',price:52000,source:'Kochi ref.'},
+    {month:'2024-09',price:54500,source:'Kochi ref.'},{month:'2024-10',price:57500,source:'Kochi ref.'},
+    {month:'2024-11',price:61000,source:'Kochi ref.'},{month:'2024-12',price:63500,source:'Kochi ref.'},
+    {month:'2025-01',price:65000,source:'Kochi ref.'},{month:'2025-02',price:63000,source:'Kochi ref.'},
+    {month:'2025-03',price:60000,source:'Kochi ref.'},{month:'2025-04',price:57500,source:'Kochi ref.'},
+  ]
+};
+
+// ─── STATE ────────────────────────────────────────────────────────────────────
+let allData = {};
+let activeCrop = 'all';
+let activePeriod = 6;
+let trendChart = null;
+let donutChart = null;
+
+// ─── STORAGE ──────────────────────────────────────────────────────────────────
+function loadData() {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    allData = saved ? JSON.parse(saved) : JSON.parse(JSON.stringify(seedData));
+  } catch(e) {
+    allData = JSON.parse(JSON.stringify(seedData));
+  }
+}
+
+function saveData() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(allData)); } catch(e) {}
+}
+
+// ─── HELPERS ──────────────────────────────────────────────────────────────────
+function fmtPrice(v, crop) {
+  return '₹' + Math.round(v).toLocaleString('en-IN');
+}
+
+function fmtMonth(ym) {
+  const d = new Date(ym + '-01');
+  return d.toLocaleDateString('en-IN', { month: 'short', year: '2-digit' });
+}
+
+function getLatest(crop) {
+  const d = allData[crop];
+  return d && d.length ? d[d.length - 1] : null;
+}
+
+function getPrev(crop) {
+  const d = allData[crop];
+  return d && d.length > 1 ? d[d.length - 2] : null;
+}
+
+function pctChange(a, b) {
+  if (!b || b.price === 0) return 0;
+  return ((a.price - b.price) / b.price * 100);
+}
+
+function ma(arr, n) {
+  if (!arr || arr.length === 0) return 0;
+  const sl = arr.slice(-Math.min(n, arr.length));
+  return sl.reduce((a, b) => a + b.price, 0) / sl.length;
+}
+
+function getSlice(crop, months) {
+  const d = allData[crop] || [];
+  return months >= d.length ? d : d.slice(-months);
+}
+
+// ─── METRICS ──────────────────────────────────────────────────────────────────
+function renderMetrics() {
+  const crops = activeCrop === 'all' ? CROPS : [activeCrop];
+  const grid = document.getElementById('metrics-grid');
+
+  grid.innerHTML = crops.map(c => {
+    const latest = getLatest(c);
+    const prev = getPrev(c);
+    const chg = latest && prev ? pctChange(latest, prev) : 0;
+    const chgClass = chg > 0 ? 'up' : chg < 0 ? 'down' : 'flat';
+    const arrow = chg > 0 ? '▲' : chg < 0 ? '▼' : '—';
+    const color = CROP_COLORS[c];
+    return `
+      <div class="metric-card" style="border-top: 2px solid ${color};">
+        <div class="metric-label">${CROP_LABELS[c]}</div>
+        <div class="metric-value" style="color:${color};">${latest ? fmtPrice(latest.price, c) : '—'}</div>
+        <div class="metric-change ${chgClass}">
+          ${arrow} ${Math.abs(chg).toFixed(1)}% vs prev month
+        </div>
+        <div style="font-size:11px;color:var(--text3);font-family:var(--mono);margin-top:6px;">${CROP_UNITS[c]}</div>
+      </div>`;
+  }).join('');
+
+  // Extra summary cards for "all" view
+  if (activeCrop === 'all') {
+    const best = CROPS.reduce((b, c) => {
+      const l = getLatest(c), p = getPrev(c);
+      const chg = l && p ? pctChange(l, p) : -999;
+      return chg > (b.chg || -999) ? { crop: c, chg } : b;
+    }, {});
+    grid.innerHTML += `
+      <div class="metric-card" style="border-top:2px solid var(--blue);">
+        <div class="metric-label">Best performer</div>
+        <div class="metric-value" style="color:var(--blue);font-size:18px;">${CROP_LABELS[best.crop] || '—'}</div>
+        <div class="metric-change up">▲ ${best.chg > 0 ? best.chg.toFixed(1) : 0}% this month</div>
+        <div style="font-size:11px;color:var(--text3);font-family:var(--mono);margin-top:6px;">Highest monthly gain</div>
+      </div>`;
+  }
+}
+
+// ─── TREND CHART ──────────────────────────────────────────────────────────────
+function renderTrendChart() {
+  const crops = activeCrop === 'all' ? CROPS : [activeCrop];
+
+  // Build common label set
+  const allMonths = new Set();
+  crops.forEach(c => getSlice(c, activePeriod).forEach(e => allMonths.add(e.month)));
+  const labels = [...allMonths].sort().map(fmtMonth);
+  const rawLabels = [...allMonths].sort();
+
+  const datasets = crops.map(c => {
+    const slice = getSlice(c, activePeriod);
+    const priceMap = {};
+    slice.forEach(e => priceMap[e.month] = e.price);
+    return {
+      label: CROP_LABELS[c],
+      data: rawLabels.map(m => priceMap[m] ?? null),
+      borderColor: CROP_COLORS[c],
+      backgroundColor: CROP_COLORS[c] + '18',
+      borderWidth: 2,
+      pointRadius: rawLabels.length > 18 ? 2 : 4,
+      pointBackgroundColor: CROP_COLORS[c],
+      tension: 0.4,
+      fill: crops.length === 1,
+      spanGaps: true,
+      yAxisID: c === 'coconut' ? 'y2' : 'y'
+    };
+  });
+
+  if (trendChart) trendChart.destroy();
+  trendChart = new Chart(document.getElementById('trendChart'), {
+    type: 'line',
+    data: { labels, datasets },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: '#1c2128',
+          borderColor: 'rgba(255,255,255,0.12)',
+          borderWidth: 1,
+          titleColor: '#8b949e',
+          bodyColor: '#e6edf3',
+          callbacks: {
+            label: ctx => ` ${ctx.dataset.label}: ₹${Math.round(ctx.parsed.y).toLocaleString('en-IN')}`
+          }
+        }
+      },
+      scales: {
+        x: { grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#8b949e', font: { family: "'JetBrains Mono'", size: 10 }, maxRotation: 45 } },
+        y: {
+          position: 'left',
+          grid: { color: 'rgba(255,255,255,0.05)' },
+          ticks: { color: '#8b949e', font: { family: "'JetBrains Mono'", size: 10 }, callback: v => '₹' + (v/1000).toFixed(0) + 'k' }
+        },
+        y2: {
+          position: 'right', display: activeCrop === 'all',
+          grid: { drawOnChartArea: false },
+          ticks: { color: '#58c4a0', font: { family: "'JetBrains Mono'", size: 10 }, callback: v => '₹' + (v/1000).toFixed(1) + 'k' }
+        }
+      }
+    }
+  });
+
+  // Legend
+  document.getElementById('chart-legend').innerHTML = crops.map(c =>
+    `<div class="legend-item"><div class="legend-dot" style="background:${CROP_COLORS[c]};"></div>${CROP_LABELS[c]}</div>`
+  ).join('');
+
+  // Sub label
+  document.getElementById('trend-sub').textContent =
+    activeCrop === 'coconut' ? 'Monthly average · ₹/1000 nuts' : 'Monthly average · ₹/quintal';
+}
+
+// ─── DONUT CHART ──────────────────────────────────────────────────────────────
+function renderDonutChart() {
+  const crops = activeCrop === 'all' ? CROPS : [activeCrop];
+  // Normalize to base 100 for visual comparison
+  const values = crops.map(c => {
+    const l = getLatest(c);
+    if (!l) return 0;
+    // normalize: arecanut base 40k, coconut base 3k (×13), pepper base 50k
+    const norm = { arecanut: l.price / 40000, coconut: l.price / 3000, pepper: l.price / 50000 };
+    return Math.round((norm[c] || 1) * 100);
+  });
+
+  if (donutChart) donutChart.destroy();
+  donutChart = new Chart(document.getElementById('donutChart'), {
+    type: 'doughnut',
+    data: {
+      labels: crops.map(c => CROP_LABELS[c]),
+      datasets: [{
+        data: values,
+        backgroundColor: crops.map(c => CROP_COLORS[c] + 'cc'),
+        borderColor: crops.map(c => CROP_COLORS[c]),
+        borderWidth: 1,
+        hoverOffset: 6
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      cutout: '68%',
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: '#1c2128',
+          borderColor: 'rgba(255,255,255,0.12)',
+          borderWidth: 1,
+          titleColor: '#8b949e',
+          bodyColor: '#e6edf3',
+          callbacks: {
+            label: ctx => {
+              const c = crops[ctx.dataIndex];
+              const l = getLatest(c);
+              return ` ₹${Math.round(l ? l.price : 0).toLocaleString('en-IN')} ${CROP_UNITS[c]}`;
+            }
+          }
+        }
+      }
+    }
+  });
+
+  document.getElementById('donut-legend').innerHTML = crops.map((c, i) =>
+    `<div class="legend-item"><div class="legend-dot" style="background:${CROP_COLORS[c]};border-radius:50%;"></div>${CROP_LABELS[c]}</div>`
+  ).join('');
+}
+
+// ─── PRICE TABLE ──────────────────────────────────────────────────────────────
+function renderTable() {
+  const crops = activeCrop === 'all' ? CROPS : [activeCrop];
+  let rows = [];
+  crops.forEach(c => {
+    const d = allData[c] || [];
+    d.slice().reverse().slice(0, Math.ceil(8 / crops.length)).forEach((e, i) => {
+      const prev = d[d.indexOf(e) - 1];
+      const chg = prev ? pctChange(e, prev) : 0;
+      rows.push({ crop: c, entry: e, chg });
+    });
+  });
+
+  rows.sort((a, b) => b.entry.month.localeCompare(a.entry.month));
+  rows = rows.slice(0, 8);
+
+  document.getElementById('price-table-body').innerHTML = rows.map(r => {
+    const chgClass = r.chg > 0 ? 'up' : r.chg < 0 ? 'down' : 'flat';
+    const arrow = r.chg > 0 ? '▲' : r.chg < 0 ? '▼' : '—';
+    const badgeBg = r.chg > 0 ? 'var(--green-bg)' : r.chg < 0 ? 'var(--red-bg)' : 'var(--bg3)';
+    const badgeColor = r.chg > 0 ? 'var(--green)' : r.chg < 0 ? 'var(--red)' : 'var(--text2)';
+    return `
+      <tr>
+        <td><span class="crop-dot" style="background:${CROP_COLORS[r.crop]};"></span>${CROP_LABELS[r.crop]}</td>
+        <td style="font-family:var(--mono);color:var(--text2);">${fmtMonth(r.entry.month)}</td>
+        <td style="font-family:var(--mono);font-weight:600;">₹${Math.round(r.entry.price).toLocaleString('en-IN')}</td>
+        <td><span class="badge-sm" style="background:${badgeBg};color:${badgeColor};">${arrow} ${Math.abs(r.chg).toFixed(1)}%</span></td>
+      </tr>`;
+  }).join('');
+}
+
+// ─── FORECAST ─────────────────────────────────────────────────────────────────
+function renderForecast() {
+  const c = activeCrop === 'all' ? 'arecanut' : activeCrop;
+  document.getElementById('forecast-crop-label').textContent =
+    `${CROP_LABELS[c]} · moving average projection`;
+
+  const d = allData[c] || [];
+  if (d.length < 3) {
+    document.getElementById('forecast-rows').innerHTML =
+      '<div style="font-size:13px;color:var(--text2);">Need at least 3 months of data.</div>';
+    return;
+  }
+
+  const prices = d.map(e => e.price);
+  const n = prices.length;
+  const slope = n > 1 ? (prices[n-1] - prices[0]) / (n - 1) : 0;
+  const ma3val = ma(d, 3);
+
+  const nextMonths = [];
+  const lastMonth = d[n-1].month;
+  let [yr, mo] = lastMonth.split('-').map(Number);
+  for (let i = 1; i <= 6; i++) {
+    mo++;
+    if (mo > 12) { mo = 1; yr++; }
+    const label = new Date(yr, mo - 1, 1).toLocaleDateString('en-IN', { month: 'short', year: '2-digit' });
+    const forecast = Math.round(prices[n-1] + slope * i * 0.7 + (ma3val - prices[n-1]) * 0.3);
+    nextMonths.push({ label, forecast });
+  }
+
+  const maxF = Math.max(...nextMonths.map(x => x.forecast));
+  const minF = Math.min(...nextMonths.map(x => x.forecast));
+  const color = CROP_COLORS[c];
+
+  document.getElementById('forecast-rows').innerHTML = nextMonths.map(m => {
+    const barPct = maxF > minF ? Math.round((m.forecast - minF) / (maxF - minF) * 100) : 60;
+    return `
+      <div class="forecast-row">
+        <div class="forecast-month">${m.label}</div>
+        <div class="forecast-bar-wrap"><div class="forecast-bar" style="width:${Math.max(barPct,8)}%;background:${color};"></div></div>
+        <div class="forecast-price" style="color:${color};">₹${m.forecast.toLocaleString('en-IN')}</div>
+      </div>`;
+  }).join('');
+}
+
+// ─── FILTER & PERIOD ─────────────────────────────────────────────────────────
+function filterCrop(crop, btn) {
+  activeCrop = crop;
+  document.querySelectorAll('.crop-tab').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderAll();
+}
+
+function setPeriod(months, btn) {
+  activePeriod = months;
+  document.querySelectorAll('.period-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderTrendChart();
+}
+
+// ─── ADD ENTRY ────────────────────────────────────────────────────────────────
+function addEntry() {
+  const crop = document.getElementById('inp-crop').value;
+  const month = document.getElementById('inp-month').value;
+  const price = parseFloat(document.getElementById('inp-price').value);
+  const source = document.getElementById('inp-source').value.trim() || 'Member entry';
+  const msg = document.getElementById('add-msg');
+
+  if (!month || !price || price <= 0) {
+    msg.style.color = 'var(--red)'; msg.textContent = 'Please fill month and price.';
+    setTimeout(() => msg.textContent = '', 3000); return;
+  }
+
+  if (!allData[crop]) allData[crop] = [];
+  const exists = allData[crop].find(e => e.month === month);
+  if (exists) {
+    msg.style.color = 'var(--amber)'; msg.textContent = 'Entry for this month already exists.';
+    setTimeout(() => msg.textContent = '', 3000); return;
+  }
+
+  allData[crop].push({ month, price, source });
+  allData[crop].sort((a, b) => a.month.localeCompare(b.month));
+  saveData();
+
+  document.getElementById('inp-price').value = '';
+  document.getElementById('inp-source').value = '';
+  msg.style.color = 'var(--green)'; msg.textContent = 'Entry added successfully!';
+  setTimeout(() => msg.textContent = '', 3000);
+  renderAll();
+}
+
+// ─── RENDER ALL ──────────────────────────────────────────────────────────────
+function renderAll() {
+  renderMetrics();
+  renderTrendChart();
+  renderDonutChart();
+  renderTable();
+  renderForecast();
+}
+
+// ─── INIT ─────────────────────────────────────────────────────────────────────
+function init() {
+  loadData();
+
+  const now = new Date();
+  document.getElementById('current-date').textContent =
+    now.toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' });
+  document.getElementById('last-update').textContent =
+    now.toLocaleDateString('en-IN', { month: 'short', year: '2-digit' });
+
+  // Set default month to current
+  const ym = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
+  document.getElementById('inp-month').value = ym;
+
+  renderAll();
+}
+
+init();
+</script>
+</body>
+</html>
